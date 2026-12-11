@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+/dashboard_ci.html
+/classified_ci_builds.csv
+/classified_ci_builds.parquet
+/ci-builds-repair/data/

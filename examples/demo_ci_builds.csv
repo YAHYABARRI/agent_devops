@@ -1,0 +1,15 @@
+id,repo_owner,repo_name,workflow_name,log_text
+22,demo,websocket-app,Tests,"$ python -m pytest
+FAILED tests/test_websockets.py::test_receives_message - AssertionError: expected one message, received zero
+Process completed with exit code 1."
+23,demo,websocket-app,Contrôles de style,"would reformat src/connection.py
+Process completed with exit code 1."
+24,demo,api-service,Contrôles de style,"src/config.py:12:1: I001 Import block is un-sorted or un-formatted
+Process completed with exit code 1."
+25,demo,api-service,Installation,"ERROR: No matching distribution found for example-sdk==9.0
+Process completed with exit code 1."
+26,demo,websocket-app,Couverture des tests,"Coverage failure: total of 82 is less than fail-under=90
+Process completed with exit code 1."
+27,demo,api-service,Contrôles de style,"would reformat tests/test_endpoints.py
+Process completed with exit code 1."
+28,demo,worker,Construction,"Process completed with exit code 1."

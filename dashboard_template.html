@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagnostics CI</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #18273a;
+      background: #f1f4f9;
+      --muted: #52637a;
+      --outline: #d8e1ed;
+      --accent: #1c56b4;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    button, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+
+    .container { width: min(1160px, calc(100% - 48px)); margin-inline: auto; }
+    .page-header { background: #152940; color: white; border-bottom: 4px solid #387ae2; }
+    .header-content {
+      min-height: 156px; display: flex; align-items: center; justify-content: space-between;
+      gap: 20px; padding-block: 26px;
+    }
+    h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -.045em; }
+    .source { color: #c9d8ed; margin-top: 5px; font-size: .875rem; overflow-wrap: anywhere; }
+    .total { white-space: nowrap; color: #d4e2f4; }
+    .total strong { margin-right: 6px; font-size: 1.65rem; color: white; font-variant-numeric: tabular-nums; }
+
+    main { padding-block: 32px; display: grid; grid-template-columns: 1fr 1.08fr; gap: 22px; align-items: start; }
+    .panel { min-width: 0; padding: 24px; background: white; border: 1px solid var(--outline); border-radius: 16px; }
+    .panel-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    h2 { font-size: 1.22rem; letter-spacing: -.025em; }
+    h3 { font-size: .875rem; }
+    .reset { border: 1px solid var(--outline); border-radius: 8px; padding: 7px 11px; background: white; color: var(--accent); font-size: .82rem; }
+    .reset:hover { background: #eff5ff; }
+    .reset[aria-pressed="true"] { border-color: transparent; background: #edf3fd; color: #234b85; }
+    .chart { display: grid; gap: 3px; margin: 16px -8px 0; }
+    .category { width: 100%; display: grid; gap: 8px; padding: 9px 8px; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: left; }
+    .category:hover, .category[aria-pressed="true"] { background: #eef4fd; }
+    .category[aria-pressed="true"] .bar { background: #174a9a; }
+    .bar-label { display: flex; justify-content: space-between; gap: 12px; font-size: .88rem; font-weight: 600; }
+    .bar-label span:last-child { font-variant-numeric: tabular-nums; }
+    .track { height: 8px; background: #e7eef8; border-radius: 12px; overflow: hidden; }
+    .bar { display: block; height: 100%; border-radius: inherit; background: #387ae2; }
+    .axis { display: flex; justify-content: space-between; margin-top: 5px; font-size: .75rem; color: var(--muted); }
+
+    .controls { display: grid; gap: 7px; margin-top: 17px; }
+    label { font-size: .82rem; font-weight: 650; color: var(--muted); }
+    select { width: 100%; min-height: 41px; border: 1px solid var(--outline); border-radius: 8px; background: #f9fbfe; color: inherit; padding: 6px 10px; }
+    .build-report { margin-top: 18px; border-top: 1px solid var(--outline); padding-top: 17px; }
+    .diagnosis { display: inline-block; margin-bottom: 9px; border-radius: 8px; padding: 5px 9px; color: #174a9a; background: #edf4ff; }
+    .workflow { color: var(--muted); margin-top: 4px; font-size: .85rem; overflow-wrap: anywhere; }
+    .report-section { margin-top: 20px; }
+    .evidence { margin: 9px 0 0; padding: 8px 12px; background: #172a40; color: #e7effa; border-radius: 10px; list-style: none; }
+    .evidence li { display: flex; gap: 11px; padding: 6px 0; }
+    .evidence code { overflow-wrap: anywhere; font-size: .79rem; line-height: 1.45; }
+    .evidence span { font: .73rem/1.6 ui-monospace, monospace; white-space: nowrap; color: #aecef8; }
+    .steps { margin: 7px 0 0; padding-left: 19px; font-size: .9rem; line-height: 1.5; }
+    .steps li + li { margin-top: 5px; }
+    .empty { color: var(--muted); padding-block: 12px; }
+    [hidden] { display: none; }
+
+    @media (max-width: 740px) {
+      main { grid-template-columns: 1fr; gap: 16px; padding-block: 18px; }
+      .container { width: calc(100% - 28px); }
+      .panel { padding: 18px; }
+      .header-content { min-height: auto; align-items: flex-start; flex-direction: column; gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <div class="container header-content">
+      <div>
+        <h1>Diagnostics CI</h1>
+        <p class="source" id="source"></p>
+      </div>
+      <p class="total"><strong id="total"></strong> builds analysés</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel" aria-labelledby="chart-heading">
+      <div class="panel-header">
+        <h2 id="chart-heading">Répartition des échecs</h2>
+        <button type="button" id="reset" class="reset" aria-pressed="true">Toutes les catégories</button>
+      </div>
+      <div class="chart" id="chart" aria-label="Filtrer les builds par cause probable"></div>
+      <div class="axis" id="axis" aria-hidden="true">
+        <span>0 %</span><span>25 %</span><span>50 %</span><span>75 %</span><span>100 %</span>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="detail-heading">
+      <h2 id="detail-heading">Diagnostic du build</h2>
+      <div class="controls">
+        <label id="build-label" for="build">Build</label>
+        <select id="build"></select>
+      </div>
+      <p id="empty" class="empty" hidden>Aucun build disponible.</p>
+      <div id="report" class="build-report" aria-live="polite" hidden>
+        <h3 id="category" class="diagnosis"></h3>
+        <p id="summary"></p>
+        <p id="workflow" class="workflow"></p>
+        <section class="report-section" id="evidence-section" aria-labelledby="evidence-heading">
+          <h3 id="evidence-heading">Lignes du journal</h3>
+          <ul class="evidence" id="evidence"></ul>
+        </section>
+        <section class="report-section" aria-labelledby="steps-heading">
+          <h3 id="steps-heading">Vérifications proposées</h3>
+          <ol class="steps" id="steps"></ol>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script type="application/json" id="dashboard-data">__DASHBOARD_DATA__</script>
+  <script>
+    const byId = id => document.getElementById(id);
+    const { dataset, reports } = JSON.parse(byId('dashboard-data').textContent);
+    const labels = new Map([
+      ['dependency_installation', 'Installation de dépendances'],
+      ['import_or_module_error', 'Import de module'],
+      ['coverage_failure', 'Couverture des tests'],
+      ['type_checking', 'Vérification des types'],
+      ['lint_or_formatting', 'Lint et formatage'],
+      ['environment_or_resource', 'Environnement et ressources'],
+      ['build_or_packaging', 'Compilation et artefacts'],
+      ['test_failure', 'Tests en échec'],
+      ['runtime_error', 'Erreur d’exécution'],
+      ['unknown', 'Cause indéterminée'],
+    ]);
+    const labelFor = category => labels.get(category) ?? category;
+    const number = new Intl.NumberFormat('fr');
+    const percent = new Intl.NumberFormat('fr', { style: 'percent', maximumFractionDigits: 1 });
+    const select = byId('build');
+    const chart = byId('chart');
+    const reset = byId('reset');
+    const counts = new Map();
+    const categoryButtons = new Map();
+
+    function element(tag, text, className) {
+      const node = document.createElement(tag);
+      if (text !== undefined) node.textContent = text;
+      if (className) node.className = className;
+      return node;
+    }
+
+    function showReport() {
+      const report = select.value === '' ? undefined : reports[Number(select.value)];
+      byId('empty').hidden = Boolean(report);
+      byId('report').hidden = !report;
+      if (!report) return;
+
+      byId('category').textContent = labelFor(report.category);
+      byId('summary').textContent = report.summary;
+      byId('workflow').textContent = report.build.workflow_name || '';
+      byId('evidence-section').hidden = report.evidence.length === 0;
+      byId('evidence').replaceChildren(...report.evidence.map(sample => {
+        const item = element('li');
+        item.append(element('span', `L${sample.line}`), element('code', sample.text));
+        return item;
+      }));
+      byId('steps').replaceChildren(...report.next_steps.map(step => element('li', step)));
+    }
+
+    function selectCategory(category = null) {
+      const previous = select.value;
+      const options = document.createDocumentFragment();
+      reports.forEach((report, index) => {
+        if (category !== null && report.category !== category) return;
+        const build = report.build;
+        const repository = [build.repo_owner, build.repo_name].filter(Boolean).join('/');
+        const option = element('option', [`#${build.id}`, repository].filter(Boolean).join(' · '));
+        option.value = index;
+        options.append(option);
+      });
+      select.replaceChildren(options);
+      if (Array.from(select.options).some(option => option.value === previous)) select.value = previous;
+      select.disabled = select.length === 0;
+      byId('build-label').textContent = `Build (${number.format(select.length)} disponibles)`;
+      for (const [value, button] of categoryButtons) button.setAttribute('aria-pressed', value === category);
+      reset.setAttribute('aria-pressed', category === null);
+      showReport();
+    }
+
+    byId('source').textContent = `Source · ${dataset}`;
+    byId('total').textContent = number.format(reports.length);
+    for (const report of reports) counts.set(report.category, (counts.get(report.category) ?? 0) + 1);
+    for (const [category, count] of [...counts].sort((a, b) => b[1] - a[1])) {
+      const share = count / reports.length;
+      const button = element('button', undefined, 'category');
+      button.type = 'button';
+      button.setAttribute('aria-label', `${labelFor(category)} · ${count} builds · ${percent.format(share)}`);
+      const label = element('span', undefined, 'bar-label');
+      label.append(element('span', labelFor(category)), element('span', number.format(count)));
+      const track = element('span', undefined, 'track');
+      const bar = element('span', undefined, 'bar');
+      bar.style.width = `${share * 100}%`;
+      track.setAttribute('aria-hidden', 'true');
+      track.append(bar);
+      button.append(label, track);
+      button.addEventListener('click', () => selectCategory(category));
+      chart.append(button);
+      categoryButtons.set(category, button);
+    }
+    if (!reports.length) {
+      chart.append(element('p', 'Aucun échec à afficher.', 'empty'));
+      byId('axis').hidden = true;
+      reset.disabled = true;
+    }
+    reset.addEventListener('click', () => selectCategory());
+    select.addEventListener('change', showReport);
+    selectCategory();
+  </script>
+</body>
+</html>
